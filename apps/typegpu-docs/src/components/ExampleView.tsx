@@ -1,5 +1,5 @@
 import cs from 'classnames';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { X } from 'lucide-react';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, lazy } from 'react';
 import { currentSnackbarAtom } from '../utils/examples/currentSnackbarAtom.ts';
@@ -11,7 +11,7 @@ import {
 import { ExecutionCancelledError } from '../utils/examples/errors.ts';
 import { exampleControlsAtom } from '../utils/examples/exampleControlAtom.ts';
 import { executeExample } from '../utils/examples/exampleRunner.ts';
-import type { ExampleState } from '../utils/examples/exampleState.ts';
+import { observeExampleFrames } from '../utils/examples/observeExampleFrames.ts';
 import {
   type Example,
   type ExampleCommonFile,
@@ -37,15 +37,24 @@ const CodeEditor = lazy(() => import('./CodeEditor.tsx'));
 
 function useExample(
   tsImport: () => Promise<unknown>,
+  html: string,
   setSnackbarText: (text: string | undefined) => void,
 ) {
-  const exampleRef = useRef<ExampleState | null>(null);
+  const exampleHtmlRef = useRef<HTMLDivElement>(null);
+  const [frameTimeAtom] = useState(() => atom<number | null>(null));
+  const setFrameTime = useSetAtom(frameTimeAtom);
   const setExampleControlParams = useSetAtom(exampleControlsAtom);
   const [isLoading, setIsLoading] = useState(true);
   const profile = useAtomValue(gpuProfilerAtom);
 
   useLayoutEffect(() => {
     let cancelled = false;
+    let dispose: (() => void) | undefined;
+    const preview = exampleHtmlRef.current;
+    if (preview) {
+      preview.innerHTML = html;
+    }
+    setFrameTime(null);
     setIsLoading(true);
     setSnackbarText(undefined);
     setExampleControlParams([]);
@@ -57,9 +66,12 @@ function useExample(
           example.dispose();
           return;
         }
-        // Success
+        const stopObserving = preview && observeExampleFrames(preview, setFrameTime);
+        dispose = () => {
+          stopObserving?.();
+          example.dispose();
+        };
         setExampleControlParams(example.controlParams);
-        exampleRef.current = example;
         setIsLoading(false);
       })
       .catch((err) => {
@@ -78,12 +90,12 @@ function useExample(
       });
 
     return () => {
-      exampleRef.current?.dispose();
       cancelled = true;
+      dispose?.();
     };
-  }, [setSnackbarText, setExampleControlParams, profile]);
+  }, [tsImport, html, setSnackbarText, setExampleControlParams, setFrameTime, profile]);
 
-  return isLoading;
+  return { isLoading, exampleHtmlRef, frameTimeAtom };
 }
 
 export function ExampleView({ example, common }: Props) {
@@ -106,14 +118,6 @@ export function ExampleView({ example, common }: Props) {
   const [fullscreen, setFullscreen] = useAtom(exampleFullscreenAtom);
   const [controlsVisible, setControlsVisible] = useState(false);
   const tsoverUsed = useAtomValue(tsoverUsedAtom);
-  const exampleHtmlRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!exampleHtmlRef.current) {
-      return;
-    }
-    exampleHtmlRef.current.innerHTML = exampleSource.htmlFile.content;
-  }, [exampleSource]);
 
   useEffect(() => {
     if (!fullscreen) {
@@ -128,7 +132,11 @@ export function ExampleView({ example, common }: Props) {
     return () => window.removeEventListener('keydown', listener);
   }, [fullscreen, setFullscreen]);
 
-  const isLoading = useExample(tsImport, setSnackbarText);
+  const { isLoading, exampleHtmlRef, frameTimeAtom } = useExample(
+    tsImport,
+    exampleSource.htmlFile.content,
+    setSnackbarText,
+  );
 
   return (
     <>
@@ -173,6 +181,7 @@ export function ExampleView({ example, common }: Props) {
             )}
           >
             <ControlPanel
+              frameTimeAtom={frameTimeAtom}
               fullscreen={fullscreen}
               onFullscreenToggle={() => setFullscreen((prev) => !prev)}
               onHide={fullscreen ? () => setControlsVisible(false) : undefined}

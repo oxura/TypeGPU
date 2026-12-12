@@ -1,5 +1,5 @@
 import cs from 'classnames';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { type Atom, useAtomValue, useSetAtom } from 'jotai';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { runWithCatchAtom } from '../utils/examples/currentSnackbarAtom.ts';
 import {
@@ -276,10 +276,12 @@ function paramToControlRow(param: ExampleControlParam) {
 const unreachable = (_: never) => null;
 
 export function ControlPanel({
+  frameTimeAtom,
   fullscreen,
   onFullscreenToggle,
   onHide,
 }: {
+  frameTimeAtom: Atom<number | null>;
   fullscreen: boolean;
   onFullscreenToggle: () => void;
   onHide?: () => void;
@@ -360,7 +362,7 @@ export function ControlPanel({
         </>
       )}
       <div className="flex items-center justify-between gap-3 px-4 pb-4">
-        <FPSCounter />
+        <FPSCounter frameTimeAtom={frameTimeAtom} />
         {isGPUSupported && <ProfilerSwitch />}
       </div>
     </div>
