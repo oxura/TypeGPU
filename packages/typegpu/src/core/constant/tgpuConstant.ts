@@ -1,4 +1,4 @@
-import { isData, type AnyData } from '../../data/dataTypes.ts';
+import { isData, type AnyData, type NonHandle, type NonHandleKind } from '../../data/dataTypes.ts';
 import { snip } from '../../data/snippet.ts';
 import { type AnyWgslData, type BaseData, type WgslArray } from '../../data/wgslTypes.ts';
 import { makeDereferenceable } from '../../tgsl/makeDereferenceable.ts';
@@ -41,13 +41,15 @@ export interface TgpuConst<TDataType extends BaseData = BaseData> extends TgpuNa
 /**
  * Creates a module constant with specified value.
  */
-export function constant<TDataType extends AnyData>(
-  dataType: TDataType,
+export function constant<TDataType extends AnyData, TKind extends string = NonHandleKind>(
+  dataType: TDataType & NonHandle<TKind>,
   value: InferGPU<TDataType>,
 ): TgpuConst<TDataType>;
 
-export function constant<TElement extends AnyWgslData>(
-  dataType: (elementCount: number) => WgslArray<TElement>,
+export function constant<TElement extends AnyWgslData, TKind extends string = NonHandleKind>(
+  dataType: (
+    elementCount: number,
+  ) => WgslArray<TElement> & { readonly elementType: NonHandle<TKind> },
   value: InferGPU<WgslArray<TElement>>,
 ): TgpuConst<WgslArray<TElement>>;
 

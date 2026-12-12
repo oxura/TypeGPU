@@ -4,7 +4,7 @@ import { getName, setName } from '../shared/meta.ts';
 import { $gpuCallable, $gpuCallableStrictSignature, $internal } from '../shared/symbols.ts';
 import { tryConvertSnippet } from '../tgsl/conversion.ts';
 import { isWgslBuffer } from './buffer.ts';
-import { undecorate } from './dataTypes.ts';
+import { type NonHandleKind, type NonHandleProps, undecorate } from './dataTypes.ts';
 import { schemaCallWrapper } from './schemaCallWrapper.ts';
 import { isRuntimeSized } from './sizeOf.ts';
 import { fallthroughCopyOrigin, snip } from './snippet.ts';
@@ -27,9 +27,10 @@ import { isWgslStruct } from './wgslTypes.ts';
  * each entry describing one struct member.
  */
 /*#__NO_SIDE_EFFECTS__*/
-export function struct<TProps extends Record<string, AnyWgslData>>(
-  props: TProps,
-): WgslStruct<TProps> {
+export function struct<
+  TProps extends Record<string, AnyWgslData>,
+  TKinds extends Record<string, unknown> = Record<string, NonHandleKind>,
+>(props: TProps & NonHandleProps<TKinds>): WgslStruct<TProps> {
   if (Object.keys(props).length === 0) {
     throw new Error('Cannot create struct schema with no properties.');
   }
@@ -42,7 +43,7 @@ export function struct<TProps extends Record<string, AnyWgslData>>(
     }
   }
 
-  return INTERNAL_createStruct(props, false);
+  return INTERNAL_createStruct<TProps>(props, false);
 }
 
 /*#__NO_SIDE_EFFECTS__*/

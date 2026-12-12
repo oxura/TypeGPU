@@ -1,6 +1,6 @@
 import { comptime } from '../core/function/comptime.ts';
 import { $internal } from '../shared/symbols.ts';
-import type { AnyData, Disarray } from './dataTypes.ts';
+import type { AnyData, Disarray, NonHandle, NonHandleKind } from './dataTypes.ts';
 import { schemaCallWrapper } from './schemaCallWrapper.ts';
 
 // ----------
@@ -8,9 +8,14 @@ import { schemaCallWrapper } from './schemaCallWrapper.ts';
 // ----------
 
 interface DisarrayConstructor {
-  <TElement extends AnyData>(elementType: TElement): (elementCount: number) => Disarray<TElement>;
+  <TElement extends AnyData, TKind extends string = NonHandleKind>(
+    elementType: TElement & NonHandle<TKind>,
+  ): (elementCount: number) => Disarray<TElement>;
 
-  <TElement extends AnyData>(elementType: TElement, elementCount: number): Disarray<TElement>;
+  <TElement extends AnyData, TKind extends string = NonHandleKind>(
+    elementType: TElement & NonHandle<TKind>,
+    elementCount: number,
+  ): Disarray<TElement>;
 }
 
 /**
@@ -35,7 +40,7 @@ interface DisarrayConstructor {
  * @param elementType The type of elements in the array.
  * @param elementCount The number of elements in the array.
  */
-export const disarrayOf = comptime(((elementType, elementCount) => {
+export const disarrayOf = comptime(((elementType: AnyData, elementCount?: number) => {
   if (elementCount === undefined) {
     return (count: number) => cpu_disarrayOf(elementType, count);
   }

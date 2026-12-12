@@ -1,5 +1,5 @@
 import type { WgslBuffer } from '../../data/buffer.ts';
-import type { AnyData } from '../../data/dataTypes.ts';
+import type { AnyData, NonHandle, NonHandleKind } from '../../data/dataTypes.ts';
 import { snip } from '../../data/snippet.ts';
 import type { BaseData } from '../../data/wgslTypes.ts';
 import { IllegalVarAccessError } from '../../errors.ts';
@@ -50,8 +50,8 @@ export interface TgpuVar<
  * @param dataType The schema of the held data's type
  * @param initialValue If not provided, the variable will be initialized to the dataType's "zero-value".
  */
-export function privateVar<TDataType extends AnyData>(
-  dataType: TDataType,
+export function privateVar<TDataType extends AnyData, TKind extends string = NonHandleKind>(
+  dataType: TDataType & NonHandle<TKind>,
   initialValue?: InferGPU<TDataType>,
 ): TgpuVar<'private', TDataType> {
   return new TgpuVarImpl('private', dataType, initialValue);
@@ -65,8 +65,8 @@ export function workgroupVar(dataType: WgslBuffer<0>): TgpuVar<'workgroup', Wgsl
  *
  * @param dataType The schema of the held data's type
  */
-export function workgroupVar<TDataType extends AnyData>(
-  dataType: TDataType,
+export function workgroupVar<TDataType extends AnyData, TKind extends string = NonHandleKind>(
+  dataType: TDataType & NonHandle<TKind>,
 ): TgpuVar<'workgroup', TDataType>;
 export function workgroupVar(dataType: AnyData): TgpuVar<'workgroup', AnyData> {
   return new TgpuVarImpl('workgroup', dataType);

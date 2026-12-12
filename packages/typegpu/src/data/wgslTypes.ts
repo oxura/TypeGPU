@@ -1518,6 +1518,13 @@ export type StorableData =
   | WgslArray
   | WgslStruct;
 
+export type HandleData =
+  | WgslTexture
+  | WgslStorageTexture
+  | WgslExternalTexture
+  | WgslSampler
+  | WgslComparisonSampler;
+
 export type AnyWgslData =
   | Bool
   | F32
@@ -1553,11 +1560,7 @@ export type AnyWgslData =
   | AbstractInt
   | AbstractFloat
   | Void
-  | WgslTexture
-  | WgslStorageTexture
-  | WgslExternalTexture
-  | WgslSampler
-  | WgslComparisonSampler;
+  | HandleData;
 
 // #endregion
 

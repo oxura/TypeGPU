@@ -6,7 +6,15 @@ import {
   type ISerialOutput,
 } from 'typed-binary';
 import type { Infer, InferInput, InferRecord } from '../shared/repr.ts';
-import type { AnyConcreteData, AnyData, Disarray, LooseDecorated, Unstruct } from './dataTypes.ts';
+import type {
+  AnyConcreteData,
+  AnyData,
+  Disarray,
+  LooseDecorated,
+  NonHandle,
+  NonHandleKind,
+  Unstruct,
+} from './dataTypes.ts';
 import { mat2x2f, mat3x3f, mat4x4f } from './matrix.ts';
 import { offsetsForProps } from './offsets.ts';
 import { sizeOf } from './sizeOf.ts';
@@ -831,9 +839,9 @@ export function calculateOffsets<T extends wgsl.BaseData>(
  * When schema instances or JS arrays are passed, the padding is applied automatically.
  * ArrayBuffers are expected to be already padded.
  */
-export function writeToArrayBuffer<T extends wgsl.BaseData>(
+export function writeToArrayBuffer<T extends wgsl.BaseData, TKind extends string = NonHandleKind>(
   buffer: ArrayBuffer,
-  schema: T,
+  schema: T & NonHandle<TKind, wgsl.BaseData>,
   data: InferInput<T> | ArrayBuffer | ArrayBufferView,
   options?: BufferWriteOptions,
 ) {
@@ -882,9 +890,9 @@ export function writeToArrayBuffer<T extends wgsl.BaseData>(
   writeData(writer, schema, data);
 }
 
-export function readFromArrayBuffer<T extends wgsl.BaseData>(
+export function readFromArrayBuffer<T extends wgsl.BaseData, TKind extends string = NonHandleKind>(
   buffer: ArrayBuffer,
-  schema: T,
+  schema: T & NonHandle<TKind, wgsl.BaseData>,
 ): Infer<T> {
   return readData(new BufferReader(buffer), schema);
 }

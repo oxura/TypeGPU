@@ -5,7 +5,7 @@ import { isContiguous } from './isContiguous.ts';
 import { getLongestContiguousPrefix } from './getLongestContiguousPrefix.ts';
 import type { BaseData, MatData, VecData, WgslArray, WgslStruct } from './wgslTypes.ts';
 import { isMat, isVec, isWgslArray, isWgslStruct } from './wgslTypes.ts';
-import type { Disarray, Unstruct } from './dataTypes.ts';
+import type { Disarray, NonHandle, NonHandleKind, Unstruct } from './dataTypes.ts';
 import { isDisarray, isUnstruct, undecorate } from './dataTypes.ts';
 import { isPackedData, type PackedData } from './vertexFormatData.ts';
 import type { Infer } from '../shared/repr.ts';
@@ -398,8 +398,8 @@ export interface PrimitiveOffsetInfo {
  * @param accessor - Optional function that accesses a specific element within the schema. If omitted, uses the root offset (0).
  * @returns An object containing the offset and contiguous byte information.
  */
-export function memoryLayoutOf<T extends BaseData>(
-  schema: T,
+export function memoryLayoutOf<T extends BaseData, TKind extends string = NonHandleKind>(
+  schema: T & NonHandle<TKind, BaseData>,
   accessor?: (proxy: Infer<T>) => unknown,
 ): PrimitiveOffsetInfo {
   if (!accessor) {

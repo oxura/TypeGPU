@@ -28,6 +28,8 @@ import {
   isLooseData,
   isLooseDecorated,
   type LooseDecorated,
+  type NonHandle,
+  type NonHandleKind,
   type Undecorate,
 } from './dataTypes.ts';
 import { isRuntimeSized, sizeOf } from './sizeOf.ts';
@@ -189,10 +191,11 @@ export function attribute(data: BaseData, attrib: AnyAttribute): Decorated | Loo
  * @param alignment The multiple of bytes this data should align itself to.
  * @param data The data-type to align.
  */
-export function align<TAlign extends number, TData extends AnyData>(
-  alignment: TAlign,
-  data: TData,
-): Decorate<TData, Align<TAlign>> {
+export function align<
+  TAlign extends number,
+  TData extends AnyData,
+  TKind extends string = NonHandleKind,
+>(alignment: TAlign, data: TData & NonHandle<TKind>): Decorate<TData, Align<TAlign>> {
   return attribute(data, {
     [$internal]: true,
     type: '@align',
@@ -213,10 +216,11 @@ export function align<TAlign extends number, TData extends AnyData>(
  * @param size The amount of bytes that should be reserved for this data-type.
  * @param data The data-type to wrap.
  */
-export function size<TSize extends number, TData extends AnyData>(
-  size: TSize,
-  data: TData,
-): Decorate<TData, Size<TSize>> {
+export function size<
+  TSize extends number,
+  TData extends AnyData,
+  TKind extends string = NonHandleKind,
+>(size: TSize, data: TData & NonHandle<TKind>): Decorate<TData, Size<TSize>> {
   if (isRuntimeSized(data)) {
     throw new Error('Cannot apply @size to a runtime sized schemas.');
   }
@@ -242,9 +246,13 @@ export function size<TSize extends number, TData extends AnyData>(
  * @param location The explicit numeric location.
  * @param data The data-type to wrap.
  */
-export function location<TLocation extends number, TData extends BaseData>(
+export function location<
+  TLocation extends number,
+  TData extends BaseData,
+  TKind extends string = NonHandleKind,
+>(
   location: TLocation,
-  data: TData,
+  data: TData & NonHandle<TKind, BaseData>,
 ): Decorate<TData, Location<TLocation>> {
   return attribute(data, {
     [$internal]: true,

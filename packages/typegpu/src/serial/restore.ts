@@ -43,7 +43,7 @@ import {
 import type { AllowedUsages } from '../core/texture/usageExtension.ts';
 import { vertexLayout, type TgpuVertexLayoutSoul } from '../core/vertexLayout/vertexLayout.ts';
 import { arrayOf } from '../data/array.ts';
-import type { AnyData } from '../data/dataTypes.ts';
+import type { AnyData, NonHandleData } from '../data/dataTypes.ts';
 import { disarrayOf } from '../data/disarray.ts';
 import { isDisarray } from '../data/dataTypes.ts';
 import { isWgslArray, type AnyWgslData } from '../data/wgslTypes.ts';
@@ -93,7 +93,7 @@ function restoreBufferBinding(soul: TgpuBufferBindingSoul) {
  */
 export const soulRestorers = {
   buffer: (soul: TgpuBufferSoul, ctx) => {
-    const buffer = ctx.getRoot(soul.device).createBuffer(soul.dataType as AnyData, soul.raw);
+    const buffer = ctx.getRoot(soul.device).createBuffer(soul.dataType as NonHandleData, soul.raw);
     INTERNAL_applyBufferUsages(buffer, soul.usages);
     return buffer;
   },

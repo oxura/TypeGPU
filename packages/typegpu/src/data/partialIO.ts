@@ -2,7 +2,13 @@ import { BufferWriter, getSystemEndianness } from 'typed-binary';
 import { isWgslBuffer } from './buffer.ts';
 import { getCompiledWriter } from './compiledIO.ts';
 import { bytesOf, writeData } from './dataIO.ts';
-import { isDisarray, isUnstruct, undecorate } from './dataTypes.ts';
+import {
+  isDisarray,
+  isUnstruct,
+  type NonHandle,
+  type NonHandleKind,
+  undecorate,
+} from './dataTypes.ts';
 import { offsetsForProps } from './offsets.ts';
 import { sizeOf } from './sizeOf.ts';
 import { strideOf } from './schemaMemoryLayout.ts';
@@ -182,9 +188,9 @@ export function getPatchInstructions<TData extends wgsl.BaseData>(
   }));
 }
 
-export function patchArrayBuffer<T extends BaseData>(
+export function patchArrayBuffer<T extends BaseData, TKind extends string = NonHandleKind>(
   buffer: ArrayBuffer,
-  schema: T,
+  schema: T & NonHandle<TKind, BaseData>,
   data: InferPatch<T>,
 ) {
   const instructions = getPatchInstructions(schema, data, buffer);

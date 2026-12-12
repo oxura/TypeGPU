@@ -1,6 +1,6 @@
 import type { AnyComputeBuiltin, AnyFragmentInputBuiltin, OmitBuiltins } from '../../builtin.ts';
 import type { TgpuQuerySet } from '../querySet/querySet.ts';
-import type { AnyData } from '../../data/dataTypes.ts';
+import type { AnyData, NonHandleData } from '../../data/dataTypes.ts';
 import type { InstanceToSchema } from '../../data/instanceToSchema.ts';
 import type { WgslComparisonSamplerProps, WgslSamplerProps } from '../../data/sampler.ts';
 import type { AnyWgslData, BaseData, v3u, v4f, Vec3u, Void } from '../../data/wgslTypes.ts';
@@ -478,13 +478,19 @@ export type CreateTextureResult<
 >;
 
 export type ValidateBufferSchema<TData extends BaseData> =
-  IsValidBufferSchema<TData> extends false ? ExtractInvalidSchemaError<TData, '(Error) '> : TData;
+  IsValidBufferSchema<TData> extends false
+    ? ExtractInvalidSchemaError<TData, '(Error) '>
+    : NonHandleData<TData>;
 
 export type ValidateStorageSchema<TData extends BaseData> =
-  IsValidStorageSchema<TData> extends false ? ExtractInvalidSchemaError<TData, '(Error) '> : TData;
+  IsValidStorageSchema<TData> extends false
+    ? ExtractInvalidSchemaError<TData, '(Error) '>
+    : NonHandleData<TData>;
 
 export type ValidateUniformSchema<TData extends BaseData> =
-  IsValidUniformSchema<TData> extends false ? ExtractInvalidSchemaError<TData, '(Error) '> : TData;
+  IsValidUniformSchema<TData> extends false
+    ? ExtractInvalidSchemaError<TData, '(Error) '>
+    : NonHandleData<TData>;
 
 export type ConfigureContextOptions = {
   /**

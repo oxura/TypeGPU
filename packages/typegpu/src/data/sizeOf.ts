@@ -1,5 +1,5 @@
 import { comptime } from '../core/function/comptime.ts';
-import { undecorate, type AnyData } from './dataTypes.ts';
+import { undecorate, type AnyData, type NonHandle } from './dataTypes.ts';
 import { isWgslArray, isWgslStruct, type BaseData } from './wgslTypes.ts';
 import { getLayoutInfo } from './schemaMemoryLayout.ts';
 
@@ -25,4 +25,6 @@ export function isRuntimeSized(schema: BaseData): boolean {
 /**
  * Returns the size (in bytes) of data represented by the `schema`.
  */
-export const PUBLIC_sizeOf = comptime((schema: AnyData): number => sizeOf(schema));
+export const PUBLIC_sizeOf = comptime(
+  <T extends AnyData, TKind extends string>(schema: T & NonHandle<TKind>): number => sizeOf(schema),
+);

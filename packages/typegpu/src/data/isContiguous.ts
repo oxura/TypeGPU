@@ -1,4 +1,4 @@
-import type { AnyData } from './dataTypes.ts';
+import type { AnyData, NonHandle } from './dataTypes.ts';
 import type { BaseData } from './wgslTypes.ts';
 import { getLayoutInfo } from './schemaMemoryLayout.ts';
 
@@ -9,6 +9,8 @@ export function isContiguous(schema: BaseData): boolean {
 /**
  * Returns `true` if data represented by the `schema` doesn't have padding.
  */
-export function PUBLIC_isContiguous(schema: AnyData): boolean {
+export function PUBLIC_isContiguous<T extends AnyData, TKind extends string>(
+  schema: T & NonHandle<TKind>,
+): boolean {
   return isContiguous(schema);
 }

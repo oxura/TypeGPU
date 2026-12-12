@@ -1482,7 +1482,16 @@ describe('ValidateBufferSchema', () => {
   it('is lenient for union types', () => {
     expectTypeOf<ValidateBufferSchema<d.U32 | d.Bool>>().toEqualTypeOf<d.U32 | d.Bool>();
 
-    expectTypeOf<ValidateBufferSchema<d.AnyData>>().toEqualTypeOf<d.AnyData>();
+    expectTypeOf<ValidateBufferSchema<d.AnyData>>().toEqualTypeOf<
+      Exclude<
+        d.AnyData,
+        | d.WgslTexture
+        | d.WgslStorageTexture
+        | d.WgslExternalTexture
+        | d.WgslSampler
+        | d.WgslComparisonSampler
+      >
+    >();
   });
 
   it('can be used to wrap `createBuffer` in a generic function (schema and usages customizable)', ({

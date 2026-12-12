@@ -4,7 +4,7 @@ import { $gpuCallable, $gpuCallableStrictSignature, $internal } from '../shared/
 import { tryConvertSnippet } from '../tgsl/conversion.ts';
 import { ArrayExpression } from '../tgsl/generationHelpers.ts';
 import { isWgslBuffer } from './buffer.ts';
-import { undecorate } from './dataTypes.ts';
+import { type NonHandle, type NonHandleKind, undecorate } from './dataTypes.ts';
 import { schemaCallWrapper } from './schemaCallWrapper.ts';
 import { isRuntimeSized } from './sizeOf.ts';
 import { fallthroughCopyOrigin, snip } from './snippet.ts';
@@ -32,11 +32,14 @@ interface WgslArrayConstructor {
     elementCount?: number,
   ): 'Error: Arrays cannot hold decorated types other than @location. Wrap it in a struct instead, e.g. d.arrayOf(d.struct({ value: d.align(16, d.u32) }), n).';
 
-  <TElement extends AnyWgslData>(
-    elementType: TElement,
+  <TElement extends AnyWgslData, TKind extends string = NonHandleKind>(
+    elementType: TElement & NonHandle<TKind>,
   ): (elementCount: number) => WgslArray<TElement>;
 
-  <TElement extends AnyWgslData>(elementType: TElement, elementCount: number): WgslArray<TElement>;
+  <TElement extends AnyWgslData, TKind extends string = NonHandleKind>(
+    elementType: TElement & NonHandle<TKind>,
+    elementCount: number,
+  ): WgslArray<TElement>;
 }
 
 /**

@@ -22,10 +22,8 @@ import type {
 } from '../shared/symbols.ts';
 import type { Prettify } from '../shared/utilityTypes.ts';
 import { vertexFormats } from '../shared/vertexFormat.ts';
-import type { WgslExternalTexture, WgslStorageTexture, WgslTexture } from './texture.ts';
 import type { PackedData } from './vertexFormatData.ts';
 import * as wgsl from './wgslTypes.ts';
-import type { WgslComparisonSampler, WgslSampler } from './sampler.ts';
 import type { BaseData } from './wgslTypes.ts';
 
 /**
@@ -212,17 +210,24 @@ export function isData(value: unknown): value is AnyData {
 }
 
 export type AnyData = wgsl.AnyWgslData | AnyLooseData;
+export type NonHandleData<T extends BaseData = AnyData> = Exclude<T, wgsl.HandleData>;
+export type NonHandleKind = NonHandleData['type'];
 export type AnyConcreteData = Exclude<
-  AnyData,
-  | wgsl.AbstractInt
-  | wgsl.AbstractFloat
-  | wgsl.Void
-  | WgslTexture
-  | WgslStorageTexture
-  | WgslExternalTexture
-  | WgslSampler
-  | WgslComparisonSampler
+  NonHandleData,
+  wgsl.AbstractInt | wgsl.AbstractFloat | wgsl.Void
 >;
+
+// Infer the discriminant separately so generic helpers can forward T extends AnyWgslData.
+// With no inferred kind (e.g. Parameters<typeof privateVar>), use the API's schema bound.
+export type NonHandle<TKind, TFallback = NonHandleData> = string extends TKind
+  ? TFallback
+  : [TKind] extends [wgsl.HandleData['type']]
+    ? never
+    : { readonly type: TKind };
+
+export type NonHandleProps<TKinds extends Record<string, unknown>> = {
+  [K in keyof TKinds]: NonHandle<TKinds[K]>;
+};
 
 export const UnknownData = Symbol('UNKNOWN');
 export type UnknownData = typeof UnknownData;

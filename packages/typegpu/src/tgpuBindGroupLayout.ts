@@ -41,6 +41,7 @@ import type { TgpuNamable } from './shared/meta.ts';
 import { getName, setName } from './shared/meta.ts';
 import type { InferGPU, MemIdentity } from './shared/repr.ts';
 import type { WgslBuffer } from './data/buffer.ts';
+import type { NonHandle } from './data/dataTypes.ts';
 import { safeStringify } from './shared/stringify.ts';
 import type { TgpuDeviceOwningSoul, TgpuSoul } from './shared/soul.ts';
 import { $gpuValueOf, $internal, $soul } from './shared/symbols.ts';
@@ -275,9 +276,21 @@ export type TgpuBindGroup<
   unwrap(unwrapper: Unwrapper): GPUBindGroup;
 };
 
-export function bindGroupLayout<Entries extends Record<string, TgpuLayoutEntry | null>>(
-  entries: Entries,
-): TgpuBindGroupLayout<Prettify<Entries>> {
+type ValidateBufferEntries<TKinds extends Record<string, unknown>> = {
+  [K in keyof TKinds]:
+    | (TgpuLayoutEntry & {
+        uniform?: NonHandle<TKinds[K], BaseData>;
+        storage?:
+          | NonHandle<TKinds[K], BaseData>
+          | ((count: number) => NonHandle<TKinds[K], BaseData>);
+      })
+    | null;
+};
+
+export function bindGroupLayout<
+  Entries extends Record<string, TgpuLayoutEntry | null>,
+  TKinds extends Record<string, unknown> = Record<string, unknown>,
+>(entries: Entries & ValidateBufferEntries<TKinds>): TgpuBindGroupLayout<Prettify<Entries>> {
   return new TgpuBindGroupLayoutImpl({ ...entries } as Prettify<Entries>);
 }
 
