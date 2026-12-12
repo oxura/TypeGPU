@@ -30,6 +30,9 @@ export {
 export type { ResolutionCtx, FunctionArgument } from './types.ts';
 export type { Snippet, ResolvedSnippet, Origin } from './data/snippet.ts';
 export type { AutoStruct } from './data/autoStruct.ts';
+export type { CreateTextureOptions, CreateTextureResult } from './core/root/rootTypes.ts';
+export type { TextureUsageFlags } from './core/texture/texture.ts';
+export type { AllowedUsages as AllowedTextureUsages } from './core/texture/usageExtension.ts';
 
 export type {
   ShaderGenerator,

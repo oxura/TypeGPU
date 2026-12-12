@@ -400,6 +400,29 @@ const foo = useReadonly(schema, { /* options */ });
 | initial | An initial value given to the *readonly buffer* on component mount. Alternatively, a function can be passed in to imperatively write to the buffer while its still mapped to CPU memory. |
 | onInit | A function that will be called after the buffer is initialized. An example of where this is useful is populating the buffer with a compute shader. |
 
+### useTexture
+
+```ts
+const texture = useTexture(
+  { size: [width, height], format: 'rgba8unorm' },
+  {
+    usage: ['sampled', 'render'],
+    onInit: (texture) => texture.clear([0, 0, 0, 1]),
+  },
+);
+```
+
+The first argument takes the same properties as `root.createTexture`. The second argument is optional.
+
+| Option | Description |
+|-|-|
+| usage | The usages to enable with `.$usage(...)` before initializing the texture. |
+| onInit | A function called each time a new texture is created. Changing the callback alone does not reinitialize the texture. |
+
+The hook keeps the same texture across renders, even with inline arrays like `[width, height]`.
+When the size, other texture properties, usages, or root change, the hook replaces the texture and destroys the old one.
+It also cleans up the texture on unmount.
+
 ### useMirroredUniform
 
 ```ts

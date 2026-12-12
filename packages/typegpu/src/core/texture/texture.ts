@@ -62,6 +62,9 @@ export type TextureInternals = {
 };
 
 export type TextureUsageLiteral = 'sampled' | 'storage' | 'render' | 'transient';
+export type TextureUsageFlags<T extends TextureUsageLiteral> = UnionToIntersection<
+  LiteralToExtensionMap[T]
+>;
 
 export interface TgpuTextureSoul<
   TProps extends TextureProps = TextureProps,
@@ -203,9 +206,7 @@ export interface TgpuTexture<TProps extends TextureProps = any> extends TgpuNama
   readonly usableAsSampled: boolean;
   readonly usableAsRender: boolean;
 
-  $usage<T extends AllowedUsages<TProps>[]>(
-    ...usages: T
-  ): this & UnionToIntersection<LiteralToExtensionMap[T[number]]>;
+  $usage<T extends AllowedUsages<TProps>[]>(...usages: T): this & TextureUsageFlags<T[number]>;
   $overrideFlags(flags: GPUTextureUsageFlags): this & StorageFlag & SampledFlag & RenderFlag;
 
   createView(
@@ -386,9 +387,7 @@ class TgpuTextureImpl<TProps extends TextureProps> implements TgpuTexture<TProps
     return this;
   }
 
-  $usage<T extends TextureUsageLiteral[]>(
-    ...usages: T
-  ): this & UnionToIntersection<LiteralToExtensionMap[T[number]]> {
+  $usage<T extends TextureUsageLiteral[]>(...usages: T): this & TextureUsageFlags<T[number]> {
     const soul = this[$soul];
     if (soul.flagsOverridden) {
       throw new Error('Cannot call $usage() after $overrideFlags().');
@@ -426,7 +425,7 @@ class TgpuTextureImpl<TProps extends TextureProps> implements TgpuTexture<TProps
       }
     }
 
-    return this as this & UnionToIntersection<LiteralToExtensionMap[T[number]]>;
+    return this as this & TextureUsageFlags<T[number]>;
   }
 
   $overrideFlags(flags: GPUTextureUsageFlags): this & StorageFlag & SampledFlag & RenderFlag {

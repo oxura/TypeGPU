@@ -5,6 +5,7 @@ export { useReadonly } from './core/use-readonly.ts';
 export { useUniform } from './core/use-uniform.ts';
 export { useMirroredUniform } from './core/use-mirrored-uniform.ts';
 export { useBuffer } from './core/use-buffer.ts';
+export { useTexture } from './core/use-texture.ts';
 export { useBindGroup } from './core/use-bind-group.ts';
 export { ClientOnly } from './core/client-only.tsx';
 
