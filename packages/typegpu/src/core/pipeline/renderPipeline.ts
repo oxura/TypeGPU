@@ -1,7 +1,7 @@
 import type { AnyBuiltin, OmitBuiltins } from '../../builtin.ts';
 import type { IndexFlag, IndirectFlag, TgpuBuffer, VertexFlag } from '../buffer/buffer.ts';
 import type { TgpuQuerySet } from '../querySet/querySet.ts';
-import { isBuiltin } from '../../data/attributes.ts';
+import { type BlendSource, isBuiltin } from '../../data/attributes.ts';
 import { type Disarray, getCustomLocation, type UndecorateRecord } from '../../data/dataTypes.ts';
 import { sizeOf } from '../../data/sizeOf.ts';
 import { type ResolvedSnippet, snip } from '../../data/snippet.ts';
@@ -162,6 +162,23 @@ export type TgpuColorTargetState =
     })
   | undefined;
 
+// TypeScript's lib.dom.d.ts still omits these WebGPU blend factors.
+type DualSourceFactor =
+  | GPUBlendFactor
+  | 'src1'
+  | 'one-minus-src1'
+  | 'src1-alpha'
+  | 'one-minus-src1-alpha';
+
+type DualSourceComponent = Omit<GPUBlendComponent, 'srcFactor' | 'dstFactor'> & {
+  srcFactor?: DualSourceFactor;
+  dstFactor?: DualSourceFactor;
+};
+
+type DualSourceTarget = Omit<NonNullable<TgpuColorTargetState>, 'blend'> & {
+  blend?: { color: DualSourceComponent; alpha: DualSourceComponent };
+};
+
 export interface HasIndexBuffer {
   readonly hasIndexBuffer: true;
 
@@ -238,6 +255,7 @@ export interface TgpuRenderPipeline<in Targets = never>
    *
    * @param attachment The object should match the shape
    * returned by the fragment shader, with values matching the {@link ColorAttachment} type.
+   * For `d.dualSourceBlend`, pass a single attachment shared by both sources.
    */
   withColorAttachment(attachment: FragmentOutToColorAttachment<Targets>): this;
 
@@ -345,33 +363,36 @@ export type FragmentOutToTargets<T> = T extends
   // (shelled) empty object
   | Record<string, never>
   ? Record<string, never> | undefined
-  : T extends
-        | { readonly [$internal]: unknown } // a schema
-        | number
-        | boolean
-        | AnyVecInstance // an instance
-    ? TgpuColorTargetState
-    : T extends Record<string, unknown> // a record
-      ?
-          // Stripping all builtin properties
-          { [Key in keyof OmitBuiltins<T>]?: TgpuColorTargetState } | undefined
-      :
-          // The widest type is here on purpose. It allows createRenderPipeline
+  : T extends Record<string, BlendSource>
+    ? DualSourceTarget | undefined
+    : T extends
+          | { readonly [$internal]: unknown } // a schema
+          | number
+          | boolean
+          | AnyVecInstance // an instance
+      ? TgpuColorTargetState
+      : T extends Record<string, unknown> // a record
+        ? { [Key in keyof OmitBuiltins<T>]?: TgpuColorTargetState } | undefined
+        : // The widest type is here on purpose. It allows createRenderPipeline
           // to correctly choose the right overload.
-          TgpuColorTargetState | Record<string, TgpuColorTargetState>;
+          AnyFragmentTargets;
 
-export type FragmentOutToColorAttachment<T> = T extends {
-  readonly [$internal]: unknown;
-}
-  ? ColorAttachment
-  : T extends Record<string, unknown>
-    ? {
-        // Stripping all decorated properties
-        [Key in keyof UndecorateRecord<T>]: ColorAttachment;
-      }
-    : Record<string, never>;
+export type FragmentOutToColorAttachment<T> =
+  T extends Record<string, never>
+    ? Record<string, never>
+    : T extends { readonly [$internal]: unknown } | Record<string, BlendSource>
+      ? ColorAttachment
+      : T extends Record<string, unknown>
+        ? {
+            // Stripping all decorated properties
+            [Key in keyof UndecorateRecord<T>]: ColorAttachment;
+          }
+        : Record<string, never>;
 
-export type AnyFragmentTargets = TgpuColorTargetState | Record<string, TgpuColorTargetState>;
+export type AnyFragmentTargets =
+  | DualSourceTarget
+  | Record<string, TgpuColorTargetState>
+  | undefined;
 
 export type AnyFragmentColorAttachment = ColorAttachment | Record<string, ColorAttachment>;
 

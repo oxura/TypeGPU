@@ -1237,6 +1237,8 @@ export interface WgslStruct<
   extends BaseData, TgpuNamable, GPUCallable<[props?: Prettify<InferRecord<TProps>>]> {
   readonly [$internal]: {
     isAbstruct: boolean;
+    /** Shared source type for a validated dual-source fragment output. */
+    dualSourceBlend?: BaseData;
   };
   readonly type: 'struct';
   readonly propTypes: TProps;
@@ -1349,6 +1351,12 @@ export interface Size<T extends number> {
 export interface Location<T extends number = number> {
   readonly [$internal]: true;
   readonly type: '@location';
+  readonly params: [T];
+}
+
+export interface BlendSrc<T extends 0 | 1 = 0 | 1> {
+  readonly [$internal]: true;
+  readonly type: '@blend_src';
   readonly params: [T];
 }
 
@@ -1722,6 +1730,10 @@ export function isSizeAttrib<T extends number>(value: unknown): value is Size<T>
 
 export function isLocationAttrib<T extends number>(value: unknown): value is Location<T> {
   return (value as Location<T>)?.type === '@location' && isMarkedInternal(value);
+}
+
+export function isBlendSrcAttrib(value: unknown): value is BlendSrc {
+  return (value as BlendSrc)?.type === '@blend_src' && isMarkedInternal(value);
 }
 
 export function isInterpolateAttrib<T extends InterpolationType>(

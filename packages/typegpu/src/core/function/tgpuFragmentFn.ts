@@ -3,6 +3,7 @@ import type {
   AnyFragmentOutputBuiltin,
   OmitBuiltins,
 } from '../../builtin.ts';
+import type { BlendSource } from '../../data/attributes.ts';
 import type { UndecorateRecord } from '../../data/dataTypes.ts';
 import type { InstanceToSchema } from '../../data/instanceToSchema.ts';
 import type { ResolvedSnippet } from '../../data/snippet.ts';
@@ -26,7 +27,7 @@ import { createFnCore, type FnCore } from './fnCore.ts';
 import type { BaseIOData, Implementation, InferIO, IOLayout, IORecord } from './fnTypes.ts';
 import {
   assertIntegerVaryingsInterpolated,
-  createIoSchema,
+  createFragmentOutput,
   type IOLayoutToSchema,
   separateBuiltins,
 } from './ioSchema.ts';
@@ -44,9 +45,13 @@ export type VertexOutToVarying<T> = OmitBuiltins<{ [K in keyof T]: InstanceToSch
 
 type FragmentColorValue = Vec4f | Vec4i | Vec4u;
 
-export type FragmentOutConstrained = IOLayout<
-  FragmentColorValue | Decorated<FragmentColorValue, Location[]> | AnyFragmentOutputBuiltin
->;
+type DualSourceOutput = IORecord<BlendSource | AnyFragmentOutputBuiltin>;
+
+export type FragmentOutConstrained =
+  | IOLayout<
+      FragmentColorValue | Decorated<FragmentColorValue, Location[]> | AnyFragmentOutputBuiltin
+    >
+  | DualSourceOutput;
 
 /**
  * Describes a fragment entry function signature (its arguments, return type and targets)
@@ -63,7 +68,9 @@ type TgpuFragmentFnShellHeader<
 
 type CleanIO<T> =
   T extends Record<string, BaseData>
-    ? Prettify<UndecorateRecord<OmitBuiltins<T>>>
+    ? T extends DualSourceOutput
+      ? OmitBuiltins<T>
+      : Prettify<UndecorateRecord<OmitBuiltins<T>>>
     : // a trick to use a non-record type in place of a record parameter
       Prettify<UndecorateRecord<OmitBuiltins<{ a: T }>>> extends { a: infer Result }
       ? Result
@@ -145,7 +152,8 @@ export function fragmentFn<
  * @param options.in
  *  Values computed in the vertex stage and builtins to be made available to functions that implement this shell.
  * @param options.out
- *  A `vec4f`, signaling this function outputs a color for one target, or a record containing colors for multiple targets.
+ *  A color for one target, a record of colors for multiple targets, or
+ *  `d.dualSourceBlend(...)` for two sources blended into one target.
  */
 export function fragmentFn<
   FragmentIn extends TgpuFragmentFn.In,
@@ -154,7 +162,7 @@ export function fragmentFn<
   const shell: TgpuFragmentFnShellHeader<FragmentIn, FragmentOut> = {
     in: options.in,
     out: options.out,
-    returnType: createIoSchema(options.out),
+    returnType: createFragmentOutput(options.out),
     entryPoint: 'fragment',
   };
 

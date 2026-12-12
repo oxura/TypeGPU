@@ -35,20 +35,28 @@ import {
   type Align,
   type AnyWgslData,
   type BaseData,
+  type BlendSrc,
   type Builtin,
   type Decorated,
+  type FlatInterpolatableAdditionalBaseType,
   type FlatInterpolatableData,
   type FlatInterpolationType,
   type Interpolate,
   type InterpolationType,
   type Invariant,
+  isAbstract,
   isAlignAttrib,
+  isBlendSrcAttrib,
   isBuiltinAttrib,
   isDecorated,
+  isNumericSchema,
   isSizeAttrib,
+  isVec,
+  isVecBool,
   type IsWgslData,
   isWgslData,
   type Location,
+  type PerspectiveOrLinearInterpolatableBaseType,
   type PerspectiveOrLinearInterpolatableData,
   type PerspectiveOrLinearInterpolationType,
   type Size,
@@ -89,6 +97,7 @@ export type AnyAttribute<AllowedBuiltins extends Builtin<BuiltinName> = Builtin<
   | Align<number>
   | Size<number>
   | Location
+  | BlendSrc
   | Interpolate
   | Invariant
   | AllowedBuiltins;
@@ -143,11 +152,8 @@ export type IsBuiltin<T> = ExtractAttributes<T>[number] extends []
     ? true
     : false;
 
-export type HasCustomLocation<T> = ExtractAttributes<T>[number] extends []
-  ? false
-  : ExtractAttributes<T>[number] extends Location
-    ? true
-    : false;
+export type HasCustomLocation<T> =
+  Extract<ExtractAttributes<T>[number], Location> extends never ? false : true;
 
 /**
  * WGSL allows one attribute of each kind, so a new decorator replaces an existing one of the same kind.
@@ -252,6 +258,61 @@ export function location<TLocation extends number, TData extends BaseData>(
     params: [location],
     // oxlint-disable-next-line typescript/no-explicit-any -- tired of lying to types
   }) as any;
+}
+
+type BlendValue = PerspectiveOrLinearInterpolatableBaseType | FlatInterpolatableAdditionalBaseType;
+
+export type BlendSource<T extends BlendValue = BlendValue, Index extends 0 | 1 = 0 | 1> = Decorated<
+  T,
+  [Location<0>, BlendSrc<Index>]
+>;
+
+export type TgpuDualSourceBlend<
+  T extends BlendValue,
+  Src0 extends string = 'src0',
+  Src1 extends string = 'src1',
+> = string extends Src0 | Src1
+  ? Record<string, BlendSource<T>>
+  : Record<Src0, BlendSource<T, 0>> & Record<Src1, BlendSource<T, 1>>;
+
+/**
+ * Two fragment outputs blended into a single color target at location 0.
+ * The default fields are `src0` and `src1`. Use a `src1` blend factor on the
+ * target to use the second source in a blending operation.
+ * Requires the `dual-source-blending` device feature. When resolving WGSL
+ * directly, pass `enableExtensions: ['dual_source_blending']` to `tgpu.resolve`.
+ *
+ * @example
+ * const fragment = tgpu.fragmentFn({ out: d.dualSourceBlend(d.vec4f, 'color', 'weight') })(
+ *   () => ({ color: d.vec4f(1), weight: d.vec4f(0.5) }),
+ * );
+ */
+export function dualSourceBlend<T extends BlendValue>(data: T): TgpuDualSourceBlend<T>;
+export function dualSourceBlend<T extends BlendValue, Src0 extends string, Src1 extends string>(
+  data: T,
+  src0: Src0,
+  src1: string extends Src0 ? Src1 : Exclude<Src1, Src0>,
+): TgpuDualSourceBlend<T, Src0, Src1>;
+export function dualSourceBlend(data: BlendValue, src0 = 'src0', src1 = 'src1') {
+  if (src0 === src1) {
+    throw new Error('Dual-source blending requires two distinct output names.');
+  }
+  if (!(isNumericSchema(data) && !isAbstract(data)) && !(isVec(data) && !isVecBool(data))) {
+    throw new Error('Dual-source blending requires a numeric scalar or vector schema.');
+  }
+
+  function source(index: 0 | 1): BlendSource {
+    return new DecoratedImpl<BlendValue, [Location<0>, BlendSrc]>(data, [
+      { [$internal]: true, type: '@location', params: [0] },
+      { [$internal]: true, type: '@blend_src', params: [index] },
+    ]);
+  }
+
+  return { [src0]: source(0), [src1]: source(1) };
+}
+
+export function getBlendSrc(data: BaseData): 0 | 1 | undefined {
+  return isDecorated(data) ? data.attribs.find(isBlendSrcAttrib)?.params[0] : undefined;
 }
 
 /**
@@ -359,13 +420,16 @@ export function isBuiltin(
   );
 }
 
-export function getAttributesString<T extends BaseData>(field: T): string {
+export function getAttributesString<T extends BaseData>(field: T, dualSource = false): string {
   if (!isDecorated(field) && !isLooseDecorated(field)) {
     return '';
   }
 
   return (field.attribs as AnyAttribute[])
     .map((attrib) => {
+      if (attrib.type === '@blend_src' && !dualSource) {
+        throw new Error('@blend_src is only valid on fragment output members.');
+      }
       if (attrib.params.length === 0) {
         return `${attrib.type} `;
       }

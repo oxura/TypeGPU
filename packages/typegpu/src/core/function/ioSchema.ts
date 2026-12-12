@@ -1,12 +1,13 @@
 import {
   type Decorate,
+  getBlendSrc,
   type HasCustomLocation,
   type IsBuiltin,
   interpolate,
   location,
 } from '../../data/attributes.ts';
 import { isBuiltin } from '../../data/attributes.ts';
-import { getCustomLocation, isData } from '../../data/dataTypes.ts';
+import { getCustomLocation, isData, undecorate } from '../../data/dataTypes.ts';
 import { INTERNAL_createStruct } from '../../data/struct.ts';
 import {
   type BaseData,
@@ -19,6 +20,7 @@ import {
   type Location,
   type WgslStruct,
 } from '../../data/wgslTypes.ts';
+import { $internal } from '../../shared/symbols.ts';
 import type { SeparatedEntryArgs } from './fnTypes.ts';
 
 export type WithLocations<T extends Record<string, BaseData>> = {
@@ -97,6 +99,9 @@ export function withLocations<T extends BaseData>(
   // Check for duplicate locations
   const used = new Map<number, string>();
   entries.forEach(([key, member]) => {
+    if (getBlendSrc(member) !== undefined) {
+      throw new Error('@blend_src is only valid on fragment output members.');
+    }
     const location = getCustomLocation(member);
     if (location !== undefined) {
       if (used.has(location)) {
@@ -159,6 +164,56 @@ export function createIoSchema<T extends BaseData | Record<string, BaseData>>(
     withLocations(layout as Record<string, BaseData>, locations, autoInterpolateIntegers),
     /* isAbstruct */ false,
   ) as IOLayoutToSchema<T>;
+}
+
+export function createFragmentOutput<T extends BaseData | Record<string, BaseData>>(
+  layout: T,
+): IOLayoutToSchema<T> {
+  if (isData(layout)) {
+    if (getBlendSrc(layout) !== undefined) {
+      throw new Error('@blend_src requires a fragment output struct.');
+    }
+    return createIoSchema(layout);
+  }
+
+  // Builtins do not consume color locations.
+  let colorCount = 0;
+  let src0: BaseData | undefined;
+  let src1: BaseData | undefined;
+  for (const member of Object.values(layout)) {
+    if (!isBuiltin(member)) {
+      colorCount++;
+      const index = getBlendSrc(member);
+      if (index === 0) {
+        src0 = member;
+      } else if (index === 1) {
+        src1 = member;
+      }
+    }
+  }
+
+  if (!src0 && !src1) {
+    return createIoSchema(layout);
+  }
+  if (
+    colorCount !== 2 ||
+    !src0 ||
+    !src1 ||
+    getCustomLocation(src0) !== 0 ||
+    getCustomLocation(src1) !== 0
+  ) {
+    throw new Error(
+      'Expected exactly two outputs at @location(0) with @blend_src(0) and @blend_src(1).',
+    );
+  }
+  const data = undecorate(src0);
+  if (data.type !== undecorate(src1).type) {
+    throw new Error('Both @blend_src outputs must have the same data type.');
+  }
+
+  const output = INTERNAL_createStruct({ ...layout } as Record<string, BaseData>, false);
+  output[$internal].dualSourceBlend = data;
+  return output as IOLayoutToSchema<T>;
 }
 
 function needsFlatInterpolation(data: BaseData): boolean {

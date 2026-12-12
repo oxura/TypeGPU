@@ -50,6 +50,7 @@ export { abstractFloat, abstractInt, bool, f16, f32, i32, u16, u32 } from './num
 export {
   isAlignAttrib,
   isAtomic,
+  isBlendSrcAttrib,
   isBuiltinAttrib,
   isDecorated,
   isInterpolateAttrib,
@@ -74,6 +75,7 @@ export type {
   atomicU32,
   BaseData,
   BaseData as BaseWgslData,
+  BlendSrc,
   Bool,
   Builtin,
   Decorated,
@@ -188,6 +190,7 @@ export { _ref as ref } from './ref.ts';
 export {
   align,
   type AnyAttribute,
+  dualSourceBlend,
   type HasCustomLocation,
   interpolate,
   invariant,
@@ -195,6 +198,7 @@ export {
   isBuiltin,
   location,
   size,
+  type TgpuDualSourceBlend,
 } from './attributes.ts';
 export { isData, isDisarray, isLooseData, isLooseDecorated, isUnstruct } from './dataTypes.ts';
 export { PUBLIC_sizeOf as sizeOf } from './sizeOf.ts';

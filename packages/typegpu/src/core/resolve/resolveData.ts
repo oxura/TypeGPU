@@ -38,6 +38,7 @@ import type {
   WgslArray,
   WgslStruct,
 } from '../../data/wgslTypes.ts';
+import { isHalfPrecisionSchema } from '../../data/wgslTypes.ts';
 import { getName } from '../../shared/meta.ts';
 import { $internal } from '../../shared/symbols.ts';
 import { assertExhaustive } from '../../shared/utilityTypes.ts';
@@ -113,8 +114,12 @@ function isIdentityType(data: BaseData): data is IdentityType {
  *
  * @returns The resolved property string.
  */
-function resolveStructProperty(ctx: ResolutionCtx, [key, property]: [string, BaseData]) {
-  return `  ${getAttributesString(property)}${key}: ${ctx.resolve(property).value},\n`;
+function resolveStructProperty(
+  ctx: ResolutionCtx,
+  [key, property]: [string, BaseData],
+  dualSource = false,
+) {
+  return `  ${getAttributesString(property, dualSource)}${key}: ${ctx.resolve(property).value},\n`;
 }
 
 /**
@@ -128,13 +133,24 @@ function resolveStruct(ctx: ResolutionCtx, struct: WgslStruct) {
   if (struct[$internal].isAbstruct) {
     throw new Error('Cannot resolve abstract struct types to WGSL.');
   }
+  const { dualSourceBlend } = struct[$internal];
+  if (dualSourceBlend) {
+    if (!ctx.enableExtensions?.includes('dual_source_blending')) {
+      throw new Error(
+        "@blend_src requires the 'dual-source-blending' device feature or 'dual_source_blending' in enableExtensions.",
+      );
+    }
+    if (isHalfPrecisionSchema(dualSourceBlend) && !ctx.enableExtensions.includes('f16')) {
+      throw new Error("Half-precision @blend_src outputs also require the 'f16' extension.");
+    }
+  }
   const id = ctx.makeUniqueIdentifier(getName(struct), 'global');
 
   ctx.addDeclaration(
     `\
 struct ${id} {
 ${Object.entries(struct.propTypes)
-  .map((prop) => resolveStructProperty(ctx, prop))
+  .map((prop) => resolveStructProperty(ctx, prop, dualSourceBlend !== undefined))
   .join('')}\
 }`,
     id,
