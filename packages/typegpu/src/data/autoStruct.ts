@@ -3,8 +3,16 @@ import { validateProp } from '../nameUtils.ts';
 import { getName, setName } from '../shared/meta.ts';
 import { $internal, $repr, $resolve } from '../shared/symbols.ts';
 import type { ResolutionCtx, SelfResolvable } from '../types.ts';
+import { interpolate, isBuiltin } from './attributes.ts';
 import type { ResolvedSnippet } from './snippet.ts';
-import type { BaseData, WgslStruct } from './wgslTypes.ts';
+import {
+  type BaseData,
+  type FlatInterpolatableData,
+  type FlatInterpolationType,
+  isNumericSchema,
+  isVec,
+  type WgslStruct,
+} from './wgslTypes.ts';
 
 /**
  * A requirement for the generated struct is that non-builtin properties need to
@@ -35,6 +43,7 @@ export class AutoStruct implements BaseData, SelfResolvable {
   #cachedStruct: WgslStruct | undefined;
   #typeForExtraProps: BaseData | undefined;
   readonly #autoInterpolateIntegers: boolean;
+  readonly #interpolation: Record<string, FlatInterpolationType> | undefined;
 
   static {
     AutoStruct.prototype[$internal] = {};
@@ -46,12 +55,14 @@ export class AutoStruct implements BaseData, SelfResolvable {
     typeForExtraProps: BaseData | undefined,
     locations?: Record<string, number>,
     autoInterpolateIntegers = false,
+    interpolation?: Record<string, FlatInterpolationType>,
   ) {
     this.#validProps = validProps;
     this.#typeForExtraProps = typeForExtraProps;
     this.#allocated = {};
     this.#locations = locations;
     this.#autoInterpolateIntegers = autoInterpolateIntegers;
+    this.#interpolation = interpolation;
     this.#usedWgslKeys = new Set();
   }
 
@@ -98,15 +109,27 @@ export class AutoStruct implements BaseData, SelfResolvable {
 
   get completeStruct() {
     if (!this.#cachedStruct) {
-      this.#cachedStruct = createIoSchema(
-        Object.fromEntries(
-          Object.values(this.#allocated).map((alloc) => {
-            return [alloc.prop, alloc.type];
-          }),
-        ),
-        this.#locations,
-        this.#autoInterpolateIntegers,
-      );
+      const members: Record<string, BaseData> = {};
+      for (const { prop, type } of Object.values(this.#allocated)) {
+        members[prop] = type;
+      }
+      if (this.#interpolation) {
+        for (const [key, mode] of Object.entries(this.#interpolation)) {
+          const field = this.#allocated[key];
+          if (!field || isBuiltin(field.type)) {
+            throw new Error(`Cannot set interpolation for "${key}": expected a vertex varying.`);
+          }
+          const { prop, type } = field;
+          if (!isNumericSchema(isVec(type) ? type.primitive : type)) {
+            throw new Error(`Cannot set flat interpolation for non-numeric varying "${key}".`);
+          }
+          if (mode !== 'flat' && mode !== 'flat, first' && mode !== 'flat, either') {
+            throw new Error(`Expected flat interpolation for "${key}", got "${mode}".`);
+          }
+          members[prop] = interpolate(mode, type as FlatInterpolatableData);
+        }
+      }
+      this.#cachedStruct = createIoSchema(members, this.#locations, this.#autoInterpolateIntegers);
       const ownName = getName(this);
       // Passing the given name forward
       if (ownName) {

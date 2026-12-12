@@ -1,9 +1,10 @@
 import { builtin, type OmitBuiltins } from '../../builtin.ts';
+import { isBuiltin } from '../../data/attributes.ts';
 import { AutoStruct } from '../../data/autoStruct.ts';
 import type { ResolvedSnippet } from '../../data/snippet.ts';
 import { vec4f } from '../../data/vector.ts';
 import type { FormatToWGSLType } from '../../data/vertexFormatData.ts';
-import type { BaseData, v4f } from '../../data/wgslTypes.ts';
+import type { BaseData, FlatInterpolationType, v4f } from '../../data/wgslTypes.ts';
 import { getName, setName } from '../../shared/meta.ts';
 import type { InferGPU, InferGPURecord, InferRecord } from '../../shared/repr.ts';
 import { $internal, $resolve } from '../../shared/symbols.ts';
@@ -129,7 +130,14 @@ export class AutoVertexFn implements SelfResolvable {
   constructor(
     impl: AutoVertexFnImpl,
     attribs: Record<string, BaseData>,
-    locations?: Record<string, number>,
+    locations: Record<string, number>,
+    {
+      fragmentIn,
+      interpolation,
+    }: {
+      fragmentIn: Record<string, BaseData> | undefined;
+      interpolation: Record<string, FlatInterpolationType> | undefined;
+    },
   ) {
     // If the implementation is not named, we can fallback to "vertexFn"
     if (!getName(impl)) {
@@ -138,11 +146,23 @@ export class AutoVertexFn implements SelfResolvable {
     this.#core = createFnCore(impl, 'vertex');
     this.autoIn = new AutoStruct({ ...builtinVertexIn, ...attribs }, undefined);
     setName(this.autoIn, 'VertexIn');
+    // A fragment shell already specifies the type and interpolation for these varyings.
+    const outputs: Record<string, BaseData> = fragmentIn
+      ? { ...builtinVertexOut }
+      : builtinVertexOut;
+    if (fragmentIn) {
+      for (const [key, input] of Object.entries(fragmentIn)) {
+        if (!isBuiltin(input) && !Object.hasOwn(builtinVertexOut, key)) {
+          outputs[key] = input;
+        }
+      }
+    }
     this.autoOut = new AutoStruct(
-      builtinVertexOut,
+      outputs,
       undefined,
       locations,
       /* autoInterpolateIntegers */ true,
+      interpolation,
     );
     setName(this.autoOut, 'VertexOut');
   }

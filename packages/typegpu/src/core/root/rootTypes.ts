@@ -181,6 +181,21 @@ type NormalizeOutput<T> = T extends { readonly [$internal]: unknown } | number |
     : OmitBuiltins<InstanceToSchema<T>>
   : { [K in keyof OmitBuiltins<T>]: InstanceToSchema<OmitBuiltins<T>[K]> };
 
+type DefaultFragmentIn<TVertexOut> = VertexOutToVarying<TVertexOut> &
+  Record<string, AnyFragmentInputBuiltin>;
+
+// A shellless numeric output is just `number` in TypeScript. Allow the fragment
+// shell to select its concrete scalar schema, but only for names the vertex provides.
+type MatchingFragmentIn<TVertexOut, TIn> =
+  | DefaultFragmentIn<TVertexOut>
+  | (TgpuFragmentFn.In & {
+      [K in keyof TIn]: unknown extends TVertexOut
+        ? BaseData
+        : K extends keyof VertexOutToVarying<TVertexOut>
+          ? VertexOutToVarying<TVertexOut>[K]
+          : AnyFragmentInputBuiltin;
+    });
+
 export interface WithBinding extends Withable<WithBinding> {
   createComputePipeline<ComputeIn extends IORecord<AnyComputeBuiltin>>(
     descriptor: TgpuComputePipeline.Descriptor<ComputeIn>,
@@ -192,8 +207,9 @@ export interface WithBinding extends Withable<WithBinding> {
     TAttribs extends LayoutToAllowedAttribs<TVertexIn> = LayoutToAllowedAttribs<TVertexIn>,
     TVertexOut = unknown,
     TFragmentOut = unknown,
+    TFragmentIn extends MatchingFragmentIn<TVertexOut, TFragmentIn> = DefaultFragmentIn<TVertexOut>,
   >(
-    descriptor: TgpuRenderPipeline.DescriptorBase & {
+    descriptor: TgpuRenderPipeline.DescriptorBase<NoInfer<TVertexOut>> & {
       attribs?: TAttribs;
       vertex:
         | TgpuVertexFn<TVertexIn, Assume<TVertexOut, TgpuVertexFn.Out>>
@@ -203,10 +219,7 @@ export interface WithBinding extends Withable<WithBinding> {
             >,
           ) => AutoVertexOut<Assume<TVertexOut, AnyAutoCustoms>>);
       fragment:
-        | TgpuFragmentFn<
-            VertexOutToVarying<TVertexOut> & Record<string, AnyFragmentInputBuiltin>,
-            Assume<TFragmentOut, TgpuFragmentFn.Out>
-          >
+        | TgpuFragmentFn<TFragmentIn, Assume<TFragmentOut, TgpuFragmentFn.Out>>
         | ((
             input: AutoFragmentIn<
               Assume<InferGPURecord<VertexOutToVarying<TVertexOut>>, AnyAutoCustoms>
@@ -219,9 +232,10 @@ export interface WithBinding extends Withable<WithBinding> {
     // oxlint-disable-next-line typescript/no-explicit-any -- if the shelled entry function is not provided, the default lets TAttribs be inferred
     TVertexIn extends TgpuVertexFn.In = Record<string, any>,
     TAttribs extends LayoutToAllowedAttribs<TVertexIn> = LayoutToAllowedAttribs<TVertexIn>,
-    TVertexOut extends TgpuVertexFn.Out = TgpuVertexFn.Out,
+    TVertexOut = unknown,
+    TFragmentIn extends MatchingFragmentIn<TVertexOut, TFragmentIn> = DefaultFragmentIn<TVertexOut>,
   >(
-    descriptor: TgpuRenderPipeline.DescriptorBase & {
+    descriptor: TgpuRenderPipeline.DescriptorBase<NoInfer<TVertexOut>> & {
       attribs?: TAttribs;
       vertex:
         | TgpuVertexFn<TVertexIn, Assume<TVertexOut, TgpuVertexFn.Out>>
@@ -232,13 +246,10 @@ export interface WithBinding extends Withable<WithBinding> {
           ) => AutoVertexOut<Assume<TVertexOut, AnyAutoCustoms>>);
       fragment?:
         | undefined
-        | TgpuFragmentFn<
-            VertexOutToVarying<OmitBuiltins<TVertexOut>> & Record<string, AnyFragmentInputBuiltin>,
-            Record<string, never> | Void
-          >
+        | TgpuFragmentFn<TFragmentIn, Record<string, never> | Void>
         | ((
             input: AutoFragmentIn<
-              Assume<InferGPURecord<OmitBuiltins<NoInfer<TVertexOut>>>, AnyAutoCustoms>
+              Assume<InferGPURecord<VertexOutToVarying<NoInfer<TVertexOut>>>, AnyAutoCustoms>
             >,
           ) => AutoFragmentOut<undefined>);
       targets?: undefined;
@@ -248,10 +259,11 @@ export interface WithBinding extends Withable<WithBinding> {
     // oxlint-disable-next-line typescript/no-explicit-any -- if the shelled entry function is not provided, the default lets TAttribs be inferred
     TVertexIn extends TgpuVertexFn.In = Record<string, any>,
     TAttribs extends LayoutToAllowedAttribs<TVertexIn> = LayoutToAllowedAttribs<TVertexIn>,
-    TVertexOut extends TgpuVertexFn.Out = TgpuVertexFn.Out,
+    TVertexOut = unknown,
     TFragmentOut = unknown,
+    TFragmentIn extends MatchingFragmentIn<TVertexOut, TFragmentIn> = DefaultFragmentIn<TVertexOut>,
   >(
-    descriptor: TgpuRenderPipeline.DescriptorBase &
+    descriptor: TgpuRenderPipeline.DescriptorBase<NoInfer<TVertexOut>> &
       (
         | {
             attribs?: TAttribs;
@@ -265,14 +277,10 @@ export interface WithBinding extends Withable<WithBinding> {
             fragment:
               | ((
                   input: AutoFragmentIn<
-                    Assume<InferGPURecord<OmitBuiltins<NoInfer<TVertexOut>>>, AnyAutoCustoms>
+                    Assume<InferGPURecord<VertexOutToVarying<NoInfer<TVertexOut>>>, AnyAutoCustoms>
                   >,
                 ) => AutoFragmentOut<Assume<TFragmentOut, AnyAutoCustoms | v4f>>)
-              | TgpuFragmentFn<
-                  VertexOutToVarying<OmitBuiltins<TVertexOut>> &
-                    Record<string, AnyFragmentInputBuiltin>,
-                  Assume<TFragmentOut, TgpuFragmentFn.Out>
-                >;
+              | TgpuFragmentFn<TFragmentIn, Assume<TFragmentOut, TgpuFragmentFn.Out>>;
             targets?: FragmentOutToTargets<NoInfer<TFragmentOut>>;
           }
         | {
@@ -286,14 +294,10 @@ export interface WithBinding extends Withable<WithBinding> {
                 ) => AutoVertexOut<Assume<TVertexOut, AnyAutoCustoms>>);
             fragment?:
               | undefined
-              | TgpuFragmentFn<
-                  VertexOutToVarying<OmitBuiltins<TVertexOut>> &
-                    Record<string, AnyFragmentInputBuiltin>,
-                  Record<string, never>
-                >
+              | TgpuFragmentFn<TFragmentIn, Record<string, never>>
               | ((
                   input: AutoFragmentIn<
-                    Assume<InferGPURecord<OmitBuiltins<NoInfer<TVertexOut>>>, AnyAutoCustoms>
+                    Assume<InferGPURecord<VertexOutToVarying<NoInfer<TVertexOut>>>, AnyAutoCustoms>
                   >,
                 ) => AutoFragmentOut<undefined>);
             targets?: undefined;

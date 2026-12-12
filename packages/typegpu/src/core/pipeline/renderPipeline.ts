@@ -10,6 +10,7 @@ import {
   type AnyVecInstance,
   type AnyWgslData,
   type BaseData,
+  type FlatInterpolationType,
   isWgslData,
   type U16,
   type U32,
@@ -303,8 +304,25 @@ export interface TgpuRenderPipeline<in Targets = never>
   ): void;
 }
 
+type FlatVaryingNames<T> = keyof OmitBuiltins<{
+  [K in keyof T as T[K] extends BaseData | boolean ? never : K]: T[K];
+}>;
+
 export declare namespace TgpuRenderPipeline {
-  interface DescriptorBase {
+  interface DescriptorBase<TVertexOut = unknown> {
+    /**
+     * Flat interpolation for named outputs of a shellless vertex function.
+     * Integer varyings default to `flat`; floats default to perspective interpolation.
+     * With an explicit vertex or fragment shell, use `d.interpolate` on the shell instead.
+     *
+     * @example
+     * interpolation: { normal: 'flat', material: 'flat, either' }
+     */
+    interpolation?: unknown extends TVertexOut
+      ? Record<string, FlatInterpolationType>
+      : [FlatVaryingNames<TVertexOut>] extends [never]
+        ? never
+        : Partial<Record<FlatVaryingNames<TVertexOut>, FlatInterpolationType>>;
     /**
      * Describes the primitive-related properties of the pipeline.
      */
@@ -842,16 +860,26 @@ class RenderPipelineCore implements SelfResolvable {
 
   [$resolve](ctx: ResolutionCtx): ResolvedSnippet {
     const { slotBindings } = this.options;
-    const { vertex, fragment, attribs = {} } = this.options.descriptor ?? {};
+    const { vertex, fragment, attribs = {}, interpolation } = this.options.descriptor ?? {};
     if (!vertex) {
       return snip('', Void, /* origin */ 'runtime');
     }
     this.#latestAutoVertexIn = undefined;
     this.#latestAutoFragmentOut = undefined;
 
+    if (
+      interpolation &&
+      (typeof vertex !== 'function' || (fragment && typeof fragment !== 'function'))
+    ) {
+      throw new Error(
+        'Pipeline interpolation requires shellless entry points. Use d.interpolate on the shell instead.',
+      );
+    }
+
+    const fragmentIn = (fragment as TgpuFragmentFn<TgpuFragmentFn.In> | undefined)?.shell?.in;
     const locations = matchUpVaryingLocations(
       (vertex as TgpuVertexFn | undefined)?.shell?.out,
-      (fragment as TgpuFragmentFn | undefined)?.shell?.in,
+      fragmentIn,
       getName(vertex) ?? '<unnamed>',
       getName(fragment) ?? '<unnamed>',
     );
@@ -866,7 +894,10 @@ class RenderPipelineCore implements SelfResolvable {
               formatToWGSLType[value.format],
             ]),
           );
-          const autoFn = new AutoVertexFn(vertex, defaultAttribData, locations);
+          const autoFn = new AutoVertexFn(vertex, defaultAttribData, locations, {
+            fragmentIn,
+            interpolation,
+          });
           ctx.resolve(autoFn);
           this.#latestAutoVertexIn = autoFn.autoIn.completeStruct.propTypes;
           vertexOut = autoFn.autoOut.completeStruct;

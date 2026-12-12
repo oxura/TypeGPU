@@ -242,6 +242,118 @@ describe('render pipeline behavior', () => {
       `);
     });
 
+    it('sets flat interpolation by varying name on both shellless stages', ({ root }) => {
+      const pipeline = root.createRenderPipeline({
+        vertex: ({ $vertexIndex }) => {
+          'use gpu';
+          return {
+            $position: d.vec4f(),
+            normal: d.vec2f(d.f32($vertexIndex)),
+            weight: d.f32(0.5),
+            uv: d.vec2f(),
+            indices: d.vec2u($vertexIndex),
+            material: $vertexIndex,
+          };
+        },
+        interpolation: { normal: 'flat', weight: 'flat, first', material: 'flat, either' },
+        fragment: ({ uv, indices, normal, weight, material }) => {
+          'use gpu';
+          return d.vec4f(normal, weight + uv.x, d.f32(indices.y + material));
+        },
+      });
+
+      expectTypeOf(pipeline).toEqualTypeOf<TgpuRenderPipeline<d.Vec4f>>();
+      const code = tgpu.resolve([pipeline]);
+      expect(code.match(/@location\(0\) @interpolate\(flat\) normal: vec2f/g)).toHaveLength(2);
+      expect(code.match(/@location\(1\) @interpolate\(flat, first\) weight: f32/g)).toHaveLength(2);
+      expect(code.match(/@location\(2\) uv: vec2f/g)).toHaveLength(2);
+      expect(code.match(/@location\(3\) @interpolate\(flat\) indices: vec2u/g)).toHaveLength(2);
+      expect(code.match(/@location\(4\) @interpolate\(flat, either\) material: u32/g)).toHaveLength(
+        2,
+      );
+      expect(code.match(/@interpolate/g)).toHaveLength(8);
+    });
+
+    it('matches an explicit fragment input on a shellless vertex output', ({ root }) => {
+      const fragment = tgpu.fragmentFn({
+        in: {
+          normal: d.location(4, d.interpolate('flat', d.vec3f)),
+          indices: d.interpolate('flat, either', d.vec2i),
+          weight: d.interpolate('flat', d.f32),
+          facing: d.builtin.frontFacing,
+        },
+        out: d.vec4f,
+      })(({ normal, indices, weight, facing }) => {
+        'use gpu';
+        return d.vec4f(normal, facing ? d.f32(indices.x) : weight);
+      });
+
+      const pipeline = root.createRenderPipeline({
+        vertex: () => {
+          'use gpu';
+          return { $position: d.vec4f(), indices: d.vec2i(1), normal: d.vec3f(), weight: 1 };
+        },
+        fragment,
+      });
+
+      const code = tgpu.resolve([pipeline]);
+      expect(code.match(/@location\(4\) @interpolate\(flat\) normal: vec3f/g)).toHaveLength(2);
+      expect(
+        code.match(/@location\(0\) @interpolate\(flat, either\) indices: vec2i/g),
+      ).toHaveLength(2);
+      expect(code.match(/@location\(1\) @interpolate\(flat\) weight: f32/g)).toHaveLength(2);
+      expect(code.match(/@builtin\(front_facing\)/g)).toHaveLength(1);
+    });
+
+    it('rejects interpolation on builtins and unknown outputs', ({ root }) => {
+      const vertex = () => {
+        'use gpu';
+        return { $position: d.vec4f(), weight: d.f32(1) };
+      };
+      const fragment = () => {
+        'use gpu';
+        return d.vec4f();
+      };
+
+      const builtin = root.createRenderPipeline({
+        vertex,
+        fragment,
+        // @ts-expect-error: position is a builtin
+        interpolation: { $position: 'flat' },
+      });
+      const missing = root.createRenderPipeline({
+        vertex,
+        fragment,
+        // @ts-expect-error: not a vertex output
+        interpolation: { color: 'flat' },
+      });
+      expect(() => tgpu.resolve([builtin])).toThrow('expected a vertex varying');
+      expect(() => tgpu.resolve([missing])).toThrow('expected a vertex varying');
+    });
+
+    it('rejects non-flat sampling on inferred integers', ({ root }) => {
+      const pipeline = root.createRenderPipeline({
+        vertex: () => {
+          'use gpu';
+          return { $position: d.vec4f(), count: d.u32(1) };
+        },
+        // @ts-expect-error: integer varyings require flat interpolation
+        interpolation: { count: 'linear' },
+      });
+
+      expect(() => tgpu.resolve([pipeline])).toThrow('Expected flat interpolation for "count"');
+    });
+
+    it('does not override explicit shell interpolation', ({ root }) => {
+      const vertex = tgpu.vertexFn({
+        out: { pos: d.builtin.position, normal: d.interpolate('linear', d.vec3f) },
+      })`{ return Out(); }`;
+      // @ts-expect-error: interpolation is already determined by the vertex shell
+      const pipeline = root.createRenderPipeline({ vertex, interpolation: { normal: 'flat' } });
+
+      expect(() => tgpu.resolve([pipeline])).toThrow('Use d.interpolate on the shell instead');
+    });
+
     it('does not flat interpolate integer vertex inputs or fragment outputs', ({ root }) => {
       const vertexMain = tgpu.vertexFn({
         in: { index: d.u32 },
