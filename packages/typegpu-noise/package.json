@@ -13,6 +13,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./stateless": "./src/stateless.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -25,6 +26,12 @@
         "module": "./dist/index.mjs",
         "import": "./dist/index.mjs",
         "default": "./dist/index.cjs"
+      },
+      "./stateless": {
+        "types": "./dist/stateless.d.ts",
+        "module": "./dist/stateless.mjs",
+        "import": "./dist/stateless.mjs",
+        "default": "./dist/stateless.cjs"
       }
     },
     "linkDirectory": false,
@@ -40,6 +47,7 @@
     "@typegpu/tgpu-dev-cli": "workspace:*",
     "@webgpu/types": "catalog:types",
     "typegpu": "workspace:*",
+    "typegpu-testing-utility": "workspace:*",
     "typescript": "catalog:types",
     "unbuild": "catalog:build",
     "unplugin-typegpu": "workspace:*"

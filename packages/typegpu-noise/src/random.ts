@@ -1,180 +1,184 @@
-import { tgpu, d, type TgpuFn } from 'typegpu';
+import { tgpu, d, std } from 'typegpu';
 import { cos, dot, log, normalize, select, sign, sin, sqrt, tan } from 'typegpu/std';
-import { randomGeneratorSlot } from './generator.ts';
+import {
+  DefaultGenerator,
+  getGenerator,
+  getStatelessGenerator,
+  randomGeneratorSlot,
+} from './generator.ts';
 
 const TWO_PI = Math.PI * 2;
 const EPS = 1e-7; // don't ever get any lower than this
 
-const warnIfNotProvided = tgpu.comptime((seedFnName: keyof typeof randomGeneratorSlot.$) => {
-  if (!randomGeneratorSlot.$[seedFnName]) {
-    console.warn(`Called \`randf.${seedFnName}\`, but it wasn't provided`);
-  }
+const warnMissingSeed = tgpu.comptime((name: string) => {
+  console.warn(`Called \`randf.${name}\`, but it wasn't provided`);
 });
 
 export const randSeed = tgpu.fn([d.f32])((seed) => {
-  warnIfNotProvided('seed');
-  // oxlint-disable-next-line no-unused-expressions
-  randomGeneratorSlot.$.seed ? randomGeneratorSlot.$.seed(seed) : undefined;
+  if (!std.isBeingTranspiled()) {
+    DefaultGenerator.seed(seed);
+  } else if (randomGeneratorSlot.$.seed !== undefined) {
+    randomGeneratorSlot.$.seed(seed);
+  } else {
+    warnMissingSeed('seed');
+  }
 });
 
 export const randSeed2 = tgpu.fn([d.vec2f])((seed) => {
-  warnIfNotProvided('seed2');
-  // oxlint-disable-next-line no-unused-expressions
-  randomGeneratorSlot.$.seed2 ? randomGeneratorSlot.$.seed2(seed) : undefined;
+  if (!std.isBeingTranspiled()) {
+    DefaultGenerator.seed2(seed);
+  } else if (randomGeneratorSlot.$.seed2 !== undefined) {
+    randomGeneratorSlot.$.seed2(seed);
+  } else {
+    warnMissingSeed('seed2');
+  }
 });
 
 export const randSeed3 = tgpu.fn([d.vec3f])((seed) => {
-  warnIfNotProvided('seed3');
-  // oxlint-disable-next-line no-unused-expressions
-  randomGeneratorSlot.$.seed3 ? randomGeneratorSlot.$.seed3(seed) : undefined;
+  if (!std.isBeingTranspiled()) {
+    DefaultGenerator.seed3(seed);
+  } else if (randomGeneratorSlot.$.seed3 !== undefined) {
+    randomGeneratorSlot.$.seed3(seed);
+  } else {
+    warnMissingSeed('seed3');
+  }
 });
 
 export const randSeed4 = tgpu.fn([d.vec4f])((seed) => {
-  warnIfNotProvided('seed4');
-  // oxlint-disable-next-line no-unused-expressions
-  randomGeneratorSlot.$.seed4 ? randomGeneratorSlot.$.seed4(seed) : undefined;
+  if (!std.isBeingTranspiled()) {
+    DefaultGenerator.seed4(seed);
+  } else if (randomGeneratorSlot.$.seed4 !== undefined) {
+    randomGeneratorSlot.$.seed4(seed);
+  } else {
+    warnMissingSeed('seed4');
+  }
 });
 
-export const randFloat01: TgpuFn<() => d.F32> = tgpu.fn(
-  [],
-  d.f32,
-)(() => randomGeneratorSlot.$.sample());
+// An omitted state is specialized away in WGSL. Both APIs use the same distributions,
+// but only the stateful variants ever access the generator's private variable.
+type State = d.ref<d.v2u> | undefined;
 
-export const randInUnitCube: TgpuFn<() => d.Vec3f> = tgpu.fn(
-  [],
-  d.vec3f,
-)(() =>
-  d.vec3f(
-    randomGeneratorSlot.$.sample(),
-    randomGeneratorSlot.$.sample(),
-    randomGeneratorSlot.$.sample(),
-  ),
-);
+export function sample(state: State): number {
+  'use gpu';
+  if (state === undefined) {
+    return getGenerator().sample();
+  }
+  return getStatelessGenerator().sample(state);
+}
 
-export const randOnUnitCube: TgpuFn<() => d.Vec3f> = tgpu.fn(
-  [],
-  d.vec3f,
-)(() => {
-  const face = d.u32(randomGeneratorSlot.$.sample() * 6);
+export function inUnitCube(state: State): d.v3f {
+  'use gpu';
+  return d.vec3f(sample(state), sample(state), sample(state));
+}
+
+export function onUnitCube(state: State): d.v3f {
+  'use gpu';
+  const face = d.u32(sample(state) * 6);
   const axis = face % 3;
   const result = d.vec3f();
   result[axis] = d.f32(select(0, 1, face > 2));
-  result[(axis + 1) % 3] = randomGeneratorSlot.$.sample();
-  result[(axis + 2) % 3] = randomGeneratorSlot.$.sample();
+  result[(axis + 1) % 3] = sample(state);
+  result[(axis + 2) % 3] = sample(state);
 
   return result;
-});
+}
 
-export const randInUnitCircle: TgpuFn<() => d.Vec2f> = tgpu.fn(
-  [],
-  d.vec2f,
-)(() => {
-  const radius = sqrt(randomGeneratorSlot.$.sample());
-  const angle = randomGeneratorSlot.$.sample() * TWO_PI;
-
-  return d.vec2f(cos(angle) * radius, sin(angle) * radius);
-});
-
-export const randOnUnitCircle: TgpuFn<() => d.Vec2f> = tgpu.fn(
-  [],
-  d.vec2f,
-)(() => {
-  const angle = randomGeneratorSlot.$.sample() * TWO_PI;
-
-  return d.vec2f(cos(angle), sin(angle));
-});
-
-export const randInUnitSphere: TgpuFn<() => d.Vec3f> = tgpu.fn(
-  [],
-  d.vec3f,
-)(() => {
+export function inUnitCircle(state: State): d.v2f {
   'use gpu';
-  const u = randomGeneratorSlot.$.sample();
-  const v = d.vec3f(randNormal(0, 1), randNormal(0, 1), randNormal(0, 1));
+  const radius = sqrt(sample(state));
+  const angle = sample(state) * TWO_PI;
+  return d.vec2f(cos(angle) * radius, sin(angle) * radius);
+}
 
-  const vNorm = normalize(v);
+export function onUnitCircle(state: State): d.v2f {
+  'use gpu';
+  const angle = sample(state) * TWO_PI;
+  return d.vec2f(cos(angle), sin(angle));
+}
 
-  return vNorm * u ** 0.33;
-});
+export function inUnitSphere(state: State): d.v3f {
+  'use gpu';
+  const u = sample(state);
+  const v = d.vec3f(
+    normal(state, d.f32(0), d.f32(1)),
+    normal(state, d.f32(0), d.f32(1)),
+    normal(state, d.f32(0), d.f32(1)),
+  );
 
-export const randOnUnitSphere: TgpuFn<() => d.Vec3f> = tgpu.fn(
-  [],
-  d.vec3f,
-)(() => {
-  const z = 2 * randomGeneratorSlot.$.sample() - 1;
+  return normalize(v) * u ** 0.33;
+}
+
+export function onUnitSphere(state: State): d.v3f {
+  'use gpu';
+  const z = 2 * sample(state) - 1;
   const oneMinusZSq = sqrt(1 - z * z);
-  const theta = TWO_PI * randomGeneratorSlot.$.sample();
+  const theta = TWO_PI * sample(state);
   const x = cos(theta) * oneMinusZSq;
   const y = sin(theta) * oneMinusZSq;
 
   return d.vec3f(x, y, z);
-});
+}
 
-export const randInUnitHemisphere: TgpuFn<(normal: d.Vec3f) => d.Vec3f> = tgpu.fn(
-  [d.vec3f],
-  d.vec3f,
-)((normal) => {
+export function inHemisphere(state: State, normal: d.v3f): d.v3f {
   'use gpu';
-  const value = randInUnitSphere();
-  const alignment = dot(normal, value);
+  const value = inUnitSphere(state);
+  return sign(dot(normal, value)) * value;
+}
 
-  return sign(alignment) * value;
-});
-
-export const randOnUnitHemisphere: TgpuFn<(normal: d.Vec3f) => d.Vec3f> = tgpu.fn(
-  [d.vec3f],
-  d.vec3f,
-)((normal) => {
+export function onHemisphere(state: State, normal: d.v3f): d.v3f {
   'use gpu';
-  const value = randOnUnitSphere();
-  const alignment = dot(normal, value);
+  const value = onUnitSphere(state);
+  return sign(dot(normal, value)) * value;
+}
 
-  return sign(alignment) * value;
-});
+export function sampleExclusive(state: State): number {
+  'use gpu';
+  // Keep both endpoints exclusive even if a generator's domain includes 1.
+  return sample(state) * (1 - 2 * EPS) + EPS;
+}
 
-export const randUniformExclusive: TgpuFn<() => d.F32> = tgpu.fn(
-  [],
-  d.f32,
-)(() => {
-  // Our generator currently operates on the range [0, 1),
-  // so we don't need to clamp with 1 - EPS.
-  // However, let's keep it, in case we change the generator's domain in the future.
-  return randomGeneratorSlot.$.sample() * (1 - 2 * EPS) + EPS;
-});
-
-export const randNormal: TgpuFn<(mu: d.F32, sigma: d.F32) => d.F32> = tgpu.fn(
-  [d.f32, d.f32],
-  d.f32,
-)((mu, sigma) => {
-  const theta = TWO_PI * randUniformExclusive();
-  const R = sqrt(-2 * log(randUniformExclusive()));
-
+export function normal(state: State, mu: number, sigma: number): number {
+  'use gpu';
+  const theta = TWO_PI * sampleExclusive(state);
+  const R = sqrt(-2 * log(sampleExclusive(state)));
   return R * sin(theta) * sigma + mu;
-});
+}
 
-export const randExponential: TgpuFn<(rate: d.F32) => d.F32> = tgpu.fn(
-  [d.f32],
-  d.f32,
-)((rate) => {
-  const u = randUniformExclusive();
+export function exponential(state: State, rate: number): number {
+  'use gpu';
+  const u = sampleExclusive(state);
   // In theory we should take log(1 - u), but u ~ (1 - u) speaking of distributions
   return (-1 / rate) * log(u);
-});
+}
 
-export const randCauchy: TgpuFn<(x0: d.F32, gamma: d.F32) => d.F32> = tgpu.fn(
+export function cauchy(state: State, x0: number, gamma: number): number {
+  'use gpu';
+  const u = sampleExclusive(state);
+  return x0 + gamma * tan(Math.PI * (u - 0.5));
+}
+
+export function bernoulli(state: State, p: number): number {
+  'use gpu';
+  return select(d.f32(0), d.f32(1), sample(state) < p);
+}
+
+export const randFloat01 = tgpu.fn([], d.f32)(() => sample(undefined));
+export const randUniformExclusive = tgpu.fn([], d.f32)(() => sampleExclusive(undefined));
+export const randNormal = tgpu.fn(
   [d.f32, d.f32],
   d.f32,
-)((x0, gamma) => {
-  const u = randUniformExclusive();
-
-  return x0 + gamma * tan(Math.PI * (u - 0.5));
-});
-
-export const randBernoulli: TgpuFn<(p: d.F32) => d.F32> = tgpu.fn(
-  [d.f32],
+)((mu, sigma) => normal(undefined, mu, sigma));
+export const randExponential = tgpu.fn([d.f32], d.f32)((rate) => exponential(undefined, rate));
+export const randCauchy = tgpu.fn(
+  [d.f32, d.f32],
   d.f32,
-)((p) => {
-  const u = randomGeneratorSlot.$.sample();
-
-  return select(d.f32(0), d.f32(1), u < p);
-});
+)((x0, gamma) => cauchy(undefined, x0, gamma));
+export const randBernoulli = tgpu.fn([d.f32], d.f32)((p) => bernoulli(undefined, p));
+export const randInUnitCircle = tgpu.fn([], d.vec2f)(() => inUnitCircle(undefined));
+export const randOnUnitCircle = tgpu.fn([], d.vec2f)(() => onUnitCircle(undefined));
+export const randInUnitCube = tgpu.fn([], d.vec3f)(() => inUnitCube(undefined));
+export const randOnUnitCube = tgpu.fn([], d.vec3f)(() => onUnitCube(undefined));
+export const randInUnitSphere = tgpu.fn([], d.vec3f)(() => inUnitSphere(undefined));
+export const randOnUnitSphere = tgpu.fn([], d.vec3f)(() => onUnitSphere(undefined));
+export const randInUnitHemisphere = tgpu.fn([d.vec3f], d.vec3f)((n) => inHemisphere(undefined, n));
+export const randOnUnitHemisphere = tgpu.fn([d.vec3f], d.vec3f)((n) => onHemisphere(undefined, n));

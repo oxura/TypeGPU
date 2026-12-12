@@ -151,6 +151,7 @@ export {
   randomGeneratorShell,
   randomGeneratorSlot,
   type StatefulGenerator,
+  type StatelessGenerator,
 } from './generator.ts';
 
 export {

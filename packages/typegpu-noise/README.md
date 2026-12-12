@@ -24,6 +24,33 @@ const mainFrag = tgpu
   });
 ```
 
+## Independent random sequences
+
+`@typegpu/noise/stateless` takes the state to update as its first argument.
+Create a separate `d.ref` for each sequence. Other calls to `randf` or Perlin
+noise won't disturb it, even in the same shader invocation.
+
+```ts
+import { d } from 'typegpu';
+import { perlin2d } from '@typegpu/noise';
+import { randf } from '@typegpu/noise/stateless';
+
+function sample(uv: d.v2f) {
+  'use gpu';
+  const state = d.ref(randf.createState());
+  randf.seed2(state, uv);
+  const value = randf.sample(state);
+  const noise = perlin2d.sample(uv);
+  const direction = randf.randOnUnitSphere(state);
+  return d.vec4f(direction, value + noise);
+}
+```
+
+The explicit API supports the same seeds, distributions and geometric samplers
+as `@typegpu/noise`. Both APIs use `randomGeneratorSlot` during shader resolution.
+Direct JavaScript calls use the default generator. Custom generators can supply
+`stateless.seed` and `stateless.sample` to support explicit state.
+
 ## TypeGPU is created by Software Mansion
 
 [![swm](https://logo.swmansion.com/logo?color=white&variant=desktop&width=150&tag=typegpu-github 'Software Mansion')](https://swmansion.com)

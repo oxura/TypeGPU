@@ -1,6 +1,6 @@
 import { tgpu } from 'typegpu';
 import * as d from 'typegpu/data';
-import { dot, floor, mix } from 'typegpu/std';
+import { dot, floor, getTargetShaderLanguage, mix } from 'typegpu/std';
 import { randOnUnitSphere, randSeed3 } from '../random.ts';
 import { quinticInterpolation } from '../utils.ts';
 
@@ -15,10 +15,14 @@ export const computeJunctionGradient = tgpu.fn(
 
 export const getJunctionGradientSlot = tgpu.slot(computeJunctionGradient);
 
+const getJunctionGradient = tgpu.comptime(() =>
+  getTargetShaderLanguage() ? getJunctionGradientSlot.$ : computeJunctionGradient,
+);
+
 const dotProdGrid = (pos: d.v3f, junction: d.v3f): number => {
   'use gpu';
   const relative = pos - junction;
-  const gridVector = getJunctionGradientSlot.$(d.vec3i(junction));
+  const gridVector = getJunctionGradient()(d.vec3i(junction));
   return dot(relative, gridVector);
 };
 

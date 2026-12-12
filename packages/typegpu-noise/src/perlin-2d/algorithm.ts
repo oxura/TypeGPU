@@ -1,5 +1,5 @@
 import { tgpu, d } from 'typegpu';
-import { dot, floor, fract } from 'typegpu/std';
+import { dot, floor, fract, getTargetShaderLanguage } from 'typegpu/std';
 import { randOnUnitCircle, randSeed2 } from '../random.ts';
 import { quinticDerivative, quinticInterpolation } from '../utils.ts';
 
@@ -13,6 +13,10 @@ export const computeJunctionGradient = tgpu.fn(
 });
 
 export const getJunctionGradientSlot = tgpu.slot(computeJunctionGradient);
+
+const getJunctionGradient = tgpu.comptime(() =>
+  getTargetShaderLanguage() ? getJunctionGradientSlot.$ : computeJunctionGradient,
+);
 
 /**
  * Returns value of Perlin Noise at point `pos`
@@ -29,10 +33,10 @@ export const sample = tgpu.fn(
 
   const u = quinticInterpolation(f);
 
-  const ga = getJunctionGradientSlot.$(i);
-  const gb = getJunctionGradientSlot.$(i + d.vec2i(1, 0));
-  const gc = getJunctionGradientSlot.$(i + d.vec2i(0, 1));
-  const gd = getJunctionGradientSlot.$(i + d.vec2i(1, 1));
+  const ga = getJunctionGradient()(i);
+  const gb = getJunctionGradient()(i + d.vec2i(1, 0));
+  const gc = getJunctionGradient()(i + d.vec2i(0, 1));
+  const gd = getJunctionGradient()(i + d.vec2i(1, 1));
 
   const va = dot(ga, f - d.vec2f(0, 0));
   const vb = dot(gb, f - d.vec2f(1, 0));
@@ -61,10 +65,10 @@ export const sampleWithGradient = tgpu.fn(
   const u = quinticInterpolation(f);
   const du = quinticDerivative(f);
 
-  const ga = getJunctionGradientSlot.$(i);
-  const gb = getJunctionGradientSlot.$(i + d.vec2i(1, 0));
-  const gc = getJunctionGradientSlot.$(i + d.vec2i(0, 1));
-  const gd = getJunctionGradientSlot.$(i + d.vec2i(1, 1));
+  const ga = getJunctionGradient()(i);
+  const gb = getJunctionGradient()(i + d.vec2i(1, 0));
+  const gc = getJunctionGradient()(i + d.vec2i(0, 1));
+  const gd = getJunctionGradient()(i + d.vec2i(1, 1));
 
   const va = dot(ga, f - d.vec2f(0, 0));
   const vb = dot(gb, f - d.vec2f(1, 0));
